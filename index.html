@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Advanced 3D Calculator</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Arial', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      overflow-x: hidden;
+      position: relative;
+    }
+    /* Converter toggle fixed top right */
+    #converterToggle {
+      position: fixed;
+      top: 15px;
+      right: 15px;
+      width: 48px;
+      height: 48px;
+      font-size: 28px;
+      cursor: pointer;
+      background: linear-gradient(145deg, #3182ce, #2c5282);
+      border: none;
+      border-radius: 12px;
+      color: white;
+      box-shadow:
+        0 8px 16px rgba(49, 130, 206, 0.6),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      transition: transform 0.2s ease;
+      z-index: 1100;
+      user-select: none;
+    }
+    #converterToggle:hover {
+      transform: scale(1.1);
+    }
+    .calculator-container {
+      background: linear-gradient(145deg, #2a2a2a, #1e1e1e);
+      border-radius: 25px;
+      padding: 30px;
+      box-shadow:
+        0 25px 50px rgba(0, 0, 0, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      transform-style: preserve-3d;
+      transition: transform 0.3s ease, width 0.35s ease;
+      max-width: 420px;
+      width: 100%;
+      position: relative;
+      z-index: 1000;
+      display: grid;
+      grid-template-columns: 1fr; /* default no scientific */
+      gap: 0 15px;
+    }
+    .calculator-container.expanded {
+      max-width: 800px;
+      width: 100%;
+      grid-template-columns: 1fr 400px; /* show scientific keys on right */
+    }
+    .display-container {
+      background: linear-gradient(145deg, #1a1a1a, #0f0f0f);
+      border-radius: 15px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow:
+        inset 0 8px 16px rgba(0, 0, 0, 0.6),
+        0 4px 8px rgba(0, 0, 0, 0.3);
+      grid-column: span 2;
+    }
+    .display {
+      background: transparent;
+      border: none;
+      color: #00ff88;
+      font-size: 2.5em;
+      font-weight: 300;
+      text-align: right;
+      width: 100%;
+      min-height: 60px;
+      font-family: 'Courier New', monospace;
+      text-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+      outline: none;
+      resize: none;
+      user-select: text;
+    }
+    .button-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 15px;
+      margin-bottom: 20px;
+      grid-column: 1 / 2;
+    }
+    .scientific-panel {
+      display: none;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+      padding-left: 15px;
+      border-left: 2px solid #444;
+      box-sizing: border-box;
+      max-height: none;
+      overflow: visible;
+      user-select: none;
+    }
+    .calculator-container.expanded .scientific-panel {
+      display: grid;
+      grid-column: 2 / 3;
+    }
+    .btn {
+      height: 70px;
+      border: none;
+      border-radius: 15px;
+      font-size: 1.2em;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      transform-style: preserve-3d;
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+    }
+    .btn:before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(45deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+      transform: translateX(-100%);
+      transition: transform 0.6s;
+      pointer-events: none;
+      z-index: 1;
+      border-radius: 15px;
+    }
+    .btn:hover:before {
+      transform: translateX(100%);
+    }
+    .btn-number {
+      background: linear-gradient(145deg, #4a5568, #2d3748);
+      color: white;
+      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      z-index: 0;
+    }
+    .btn-number:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      z-index: 0;
+    }
+    .btn-number:active {
+      transform: translateY(0);
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3), inset 0 2px 4px rgba(0, 0, 0, 0.2);
+      z-index: 0;
+    }
+    .btn-operator {
+      background: linear-gradient(145deg, #ed8936, #c05621);
+      color: white;
+      box-shadow: 0 8px 16px rgba(237, 137, 54, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      z-index: 0;
+    }
+    .btn-operator:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px rgba(237, 137, 54, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      z-index: 0;
+    }
+    .btn-function {
+      background: linear-gradient(145deg, #3182ce, #2c5282);
+      color: white;
+      box-shadow: 0 8px 16px rgba(49, 130, 206, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      z-index: 0;
+    }
+    .btn-function:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px rgba(49, 130, 206, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      z-index: 0;
+    }
+    .btn-special {
+      background: linear-gradient(145deg, #e53e3e, #c53030);
+      color: white;
+      box-shadow: 0 8px 16px rgba(229, 62, 62, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      z-index: 0;
+    }
+    .btn-special:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px rgba(229, 62, 62, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      z-index: 0;
+    }
+    /* History and converter panels */
+    .history-panel,
+    .converter-panel {
+      position: fixed;
+      top: 0;
+      right: -400px;
+      width: 400px;
+      height: 100vh;
+      background: linear-gradient(145deg, #2a2a2a, #1e1e1e);
+      box-shadow: -5px 0 20px rgba(0, 0, 0, 0.5);
+      transition: right 0.3s ease;
+      overflow-y: auto;
+      z-index: 1100;
+      padding: 20px;
+      border-radius: 0 0 0 12px;
+      user-select: none;
+    }
+    .history-panel.active,
+    .converter-panel.active {
+      right: 0;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      color: white;
+      font-size: 1.5em;
+      font-weight: bold;
+    }
+    .close-btn {
+      background: none;
+      border: none;
+      color: #ff6b6b;
+      font-size: 1.5em;
+      cursor: pointer;
+      user-select: none;
+    }
+    .history-item {
+      background: linear-gradient(145deg, #3a3a3a, #2a2a2a);
+      border-radius: 10px;
+      padding: 15px;
+      margin-bottom: 10px;
+      color: white;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      user-select: text;
+    }
+    .history-item:hover {
+      transform: translateX(5px);
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+    }
+    .clear-history {
+      background: linear-gradient(145deg, #e53e3e, #c53030);
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 10px;
+      cursor: pointer;
+      width: 100%;
+      margin-bottom: 20px;
+      user-select: none;
+    }
+    .converter-section {
+      margin-bottom: 30px;
+      background: linear-gradient(145deg, #3a3a3a, #2a2a2a);
+      border-radius: 15px;
+      padding: 20px;
+    }
+    .converter-title {
+      color: #00ff88;
+      font-size: 1.2em;
+      margin-bottom: 15px;
+      text-align: center;
+    }
+    .converter-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .converter-input,
+    .converter-select {
+      background: linear-gradient(145deg, #1a1a1a, #0f0f0f);
+      border: none;
+      border-radius: 8px;
+      padding: 10px;
+      color: white;
+      font-size: 1em;
+      flex: 1;
+      user-select: text;
+    }
+    .converter-select {
+      background: linear-gradient(145deg, #4a5568, #2d3748);
+    }
+    .swap-btn {
+      background: linear-gradient(145deg, #3182ce, #2c5282);
+      border: none;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      color: white;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    .overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.5);
+      display: none;
+      z-index: 1090;
+    }
+    .overlay.active {
+      display: block;
+    }
+    @media (max-width: 768px) {
+      .calculator-container {
+        padding: 20px;
+        margin: 10px;
+        max-width: 100%;
+        grid-template-columns: 1fr !important;
+      }
+      .button-grid {
+        gap: 10px;
+        grid-column: 1 / 2 !important;
+      }
+      .scientific-panel {
+        display: none !important;
+      }
+      .display-container {
+        grid-column: 1 / 2 !important;
+      }
+      .history-panel,
+      .converter-panel {
+        width: 100vw;
+        right: -100vw;
+        border-radius: 0;
+      }
+      #converterToggle {
+        top: 10px;
+        right: 10px;
+        width: 40px;
+        height: 40px;
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <button id="converterToggle" title="Open Converters">⋮</button>
+  <div class="overlay" id="overlay"></div>
+
+  <div class="calculator-container" id="calculator">
+    <div class="display-container">
+      <textarea
+        class="display"
+        id="display"
+        rows="2"
+        spellcheck="false"
+        autocorrect="off"
+        autocapitalize="off"
+        autocomplete="off"
+      ></textarea>
+    </div>
+
+    <div class="button-grid">
+      <button class="btn btn-special" onclick="clearAll()">AC</button>
+      <button class="btn btn-special" onclick="backspace()">⌫</button>
+      <button class="btn btn-function" onclick="toggleHistory()">📊</button>
+      <button class="btn btn-operator" onclick="appendOperation('%')">%</button>
+      <button class="btn btn-operator" onclick="appendOperation('÷')">÷</button>
+
+      <button class="btn btn-function" onclick="appendOperation('(')">(</button>
+      <button class="btn btn-function" onclick="appendOperation(')')">)</button>
+      <button class="btn btn-function" onclick="toggleSign()">±</button>
+      <button class="btn btn-function" onclick="copyDisplay()">📋</button>
+      <!-- Paste button hidden -->
+      <button class="btn btn-operator" onclick="appendOperation('×')">×</button>
+
+      <button class="btn btn-number" onclick="appendNumber('7')">7</button>
+      <button class="btn btn-number" onclick="appendNumber('8')">8</button>
+      <button class="btn btn-number" onclick="appendNumber('9')">9</button>
+      <button class="btn btn-function" id="btnScientific" onclick="toggleScientific()">
+        Sci
+      </button>
+      <button class="btn btn-operator" onclick="appendOperation('−')">−</button>
+
+      <button class="btn btn-number" onclick="appendNumber('4')">4</button>
+      <button class="btn btn-number" onclick="appendNumber('5')">5</button>
+      <button class="btn btn-number" onclick="appendNumber('6')">6</button>
+      <button class="btn btn-number" onclick="appendNumber('1')">1</button>
+      <button class="btn btn-operator" onclick="appendOperation('+')">+</button>
+
+      <button class="btn btn-number" onclick="appendNumber('2')">2</button>
+      <button class="btn btn-number" onclick="appendNumber('3')">3</button>
+      <button class="btn btn-number" onclick="appendNumber('0')">0</button>
+      <button class="btn btn-number" onclick="appendNumber('.')">.</button>
+      <button class="btn btn-operator" onclick="calculate()" style="grid-row: span 2;">
+        =
+      </button>
+    </div>
+
+    <div class="scientific-panel" id="scientificPanel">
+      <button class="btn btn-function" onclick="scientificFunction('sin')">sin</button>
+      <button class="btn btn-function" onclick="scientificFunction('cos')">cos</button>
+      <button class="btn btn-function" onclick="scientificFunction('tan')">tan</button>
+      <button class="btn btn-function" onclick="scientificFunction('asin')">asin</button>
+
+      <button class="btn btn-function" onclick="scientificFunction('acos')">acos</button>
+      <button class="btn btn-function" onclick="scientificFunction('atan')">atan</button>
+      <button class="btn btn-function" onclick="scientificFunction('log')">log</button>
+      <button class="btn btn-function" onclick="scientificFunction('ln')">ln</button>
+
+      <button class="btn btn-function" onclick="scientificFunction('sqrt')">√</button>
+      <button class="btn btn-function" onclick="scientificFunction('power')">x^n</button>
+      <button class="btn btn-function" onclick="scientificFunction('factorial')">n!</button>
+      <button class="btn btn-function" onclick="appendNumber('3.14159')">π</button>
+
+      <button class="btn btn-function" onclick="appendNumber('2.71828')">e</button>
+      <button class="btn btn-function" onclick="scientificFunction('square')">x²</button>
+      <button class="btn btn-function" onclick="scientificFunction('cube')">x³</button>
+      <button class="btn btn-function" onclick="scientificFunction('inverse')">1/x</button>
+    </div>
+  </div>
+
+  <div class="history-panel" id="historyPanel">
+    <div class="panel-header">
+      <span>History</span>
+      <button class="close-btn" onclick="toggleHistory()">&times;</button>
+    </div>
+    <button class="clear-history" onclick="clearHistory()">Clear All History</button>
+    <div id="historyList"></div>
+  </div>
+
+  <div class="converter-panel" id="converterPanel" tabindex="0">
+    <div class="panel-header">
+      <span>Converters</span>
+      <button class="close-btn" onclick="toggleConverters()">&times;</button>
+    </div>
+
+    <div class="converter-section">
+      <div class="converter-title">💱 Currency</div>
+      <div class="converter-row">
+        <input type="number" class="converter-input" id="currencyFrom" placeholder="Amount" />
+        <select class="converter-select" id="currencyFromUnit">
+          <option value="USD">USD</option>
+          <option value="EUR">EUR</option>
+          <option value="GBP">GBP</option>
+          <option value="INR">INR</option>
+          <option value="JPY">JPY</option>
+        </select>
+      </div>
+      <div class="converter-row">
+        <input type="number" class="converter-input" id="currencyTo" placeholder="Result" readonly />
+        <select class="converter-select" id="currencyToUnit">
+          <option value="INR">INR</option>
+          <option value="USD">USD</option>
+          <option value="EUR">EUR</option>
+          <option value="GBP">GBP</option>
+          <option value="JPY">JPY</option>
+        </select>
+        <button class="swap-btn" onclick="swapConverter('currency')">⇄</button>
+      </div>
+    </div>
+
+    <div class="converter-section">
+      <div class="converter-title">🌡️ Temperature</div>
+      <div class="converter-row">
+        <input type="number" class="converter-input" id="tempFrom" placeholder="Temperature" />
+        <select class="converter-select" id="tempFromUnit">
+          <option value="celsius">°C</option>
+          <option value="fahrenheit">°F</option>
+          <option value="kelvin">K</option>
+        </select>
+      </div>
+      <div class="converter-row">
+        <input type="number" class="converter-input" id="tempTo" placeholder="Result" readonly />
+        <select class="converter-select" id="tempToUnit">
+          <option value="fahrenheit">°F</option>
+          <option value="celsius">°C</option>
+          <option value="kelvin">K</option>
+        </select>
+        <button class="swap-btn" onclick="swapConverter('temp')">⇄</button>
+      </div>
+    </div>
+
+    <div class="converter-section">
+      <div class="converter-title">📏 Length</div>
+      <div class="converter-row">
+        <input type="number" class="converter-input" id="lengthFrom" placeholder="Length" />
+        <select class="converter-select" id="lengthFromUnit">
+          <option value="meter">m</option>
+          <option value="feet">ft</option>
+          <option value="cm">cm</option>
+          <option value="inch">in</option>
+          <option value="km">km</option>
+          <option value="mile">mi</option>
+        </select>
+      </div>
+      <div class="converter-row">
+        <input type="number" class="converter-input" id="lengthTo" placeholder="Result" readonly />
+        <select class="converter-select" id="lengthToUnit">
+          <option value="feet">ft</option>
+          <option value="meter">m</option>
+          <option value="inch">in</option>
+          <option value="cm">cm</option>
+          <option value="mile">mi</option>
+          <option value="km">km</option>
+        </select>
+        <button class="swap-btn" onclick="swapConverter('length')">⇄</button>
+      </div>
+    </div>
+
+    <div class="converter-section">
+      <div class="converter-title">⚖️ Weight</div>
+      <div class="converter-row">
+        <input type="number" class="converter-input" id="weightFrom" placeholder="Weight" />
+        <select class="converter-select" id="weightFromUnit">
+          <option value="kg">kg</option>
+          <option value="lbs">lbs</option>
+          <option value="g">g</option>
+          <option value="oz">oz</option>
+          <option value="ton">ton</option>
+        </select>
+      </div>
+      <div class="converter-row">
+        <input type="number" class="converter-input" id="weightTo" placeholder="Result" readonly />
+        <select class="converter-select" id="weightToUnit">
+          <option value="lbs">lbs</option>
+          <option value="kg">kg</option>
+          <option value="oz">oz</option>
+          <option value="g">g</option>
+          <option value="ton">ton</option>
+        </select>
+        <button class="swap-btn" onclick="swapConverter('weight')">⇄</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentInput = '0',
+      shouldResetDisplay = false;
+    let calculationHistory = JSON.parse(localStorage.getItem('calculatorHistory')) || [];
+    const display = document.getElementById('display'),
+      historyPanel = document.getElementById('historyPanel'),
+      converterPanel = document.getElementById('converterPanel'),
+      scientificPanel = document.getElementById('scientificPanel'),
+      overlay = document.getElementById('overlay'),
+      converterToggle = document.getElementById('converterToggle'),
+      calculatorContainer = document.getElementById('calculator'),
+      sciButton = document.getElementById('btnScientific');
+
+    display.value = '0';
+    loadHistory();
+    setupConverterListeners();
+
+    display.addEventListener('keydown', (e) => {
+      // Allow standard control keys plus numbers and operators
+      const allowedKeys = '0123456789+-/*%.()';
+      if (
+        e.ctrlKey ||
+        allowedKeys.includes(e.key) ||
+        ['Enter', 'Backspace', 'Delete', 'Escape', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key)
+      ) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          calculate();
+        }
+      } else {
+        e.preventDefault();
+      }
+    });
+
+    function updateDisplay() {
+      display.value = currentInput;
+    }
+    function appendNumber(n) {
+      if (shouldResetDisplay) {
+        currentInput = '';
+        shouldResetDisplay = false;
+      }
+      if (currentInput === '0' && n !== '.') currentInput = n;
+      else if (n === '.' && currentInput.includes('.')) return;
+      else currentInput += n;
+      updateDisplay();
+      display.focus();
+    }
+    function appendOperation(o) {
+      if (shouldResetDisplay) shouldResetDisplay = false;
+      const last = currentInput.slice(-1);
+      const ops = ['+', '−', '×', '÷', '%'];
+      if (ops.includes(last) && ops.includes(o)) currentInput = currentInput.slice(0, -1) + o;
+      else currentInput += o;
+      updateDisplay();
+      display.focus();
+    }
+    function clearAll() {
+      currentInput = '0';
+      shouldResetDisplay = false;
+      updateDisplay();
+      display.focus();
+    }
+    function backspace() {
+      if (display.selectionStart !== display.selectionEnd) {
+        const start = display.selectionStart;
+        currentInput = currentInput.slice(0, start) + currentInput.slice(display.selectionEnd);
+      } else {
+        currentInput = currentInput.length > 1 ? currentInput.slice(0, -1) : '0';
+      }
+      updateDisplay();
+      display.focus();
+    }
+    function toggleSign() {
+      if (currentInput !== '0') {
+        if (currentInput.startsWith('-')) currentInput = currentInput.substring(1);
+        else currentInput = '-' + currentInput;
+        updateDisplay();
+        display.focus();
+      }
+    }
+    function calculate() {
+      try {
+        let expr = currentInput.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+        if (/[+\-*\/%.]$/.test(expr)) expr = expr.slice(0, -1);
+        const result = eval(expr);
+        addToHistory(`${currentInput} = ${result}`);
+        currentInput = result.toString();
+        shouldResetDisplay = true;
+        updateDisplay();
+        display.focus();
+      } catch {
+        currentInput = 'Error';
+        shouldResetDisplay = true;
+        updateDisplay();
+        display.focus();
+      }
+    }
+
+    // Expand/collapse calculator with scientific keys
+    let scientificExpanded = false;
+    function toggleScientific() {
+      scientificExpanded = !scientificExpanded;
+      if (scientificExpanded) {
+        calculatorContainer.classList.add('expanded');
+        sciButton.textContent = 'Basic';
+        display.focus();
+      } else {
+        calculatorContainer.classList.remove('expanded');
+        sciButton.textContent = 'Sci';
+        display.focus();
+      }
+    }
+
+    // The rest of scientific functions and converters remain same as previous example...
+
+    function scientificFunction(func) {
+      try {
+        const value = parseFloat(currentInput);
+        if (isNaN(value)) return;
+        let result;
+        switch (func) {
+          case 'sin':
+            result = Math.sin((value * Math.PI) / 180);
+            break;
+          case 'cos':
+            result = Math.cos((value * Math.PI) / 180);
+            break;
+          case 'tan':
+            result = Math.tan((value * Math.PI) / 180);
+            break;
+          case 'asin':
+            result = (Math.asin(value) * 180) / Math.PI;
+            break;
+          case 'acos':
+            result = (Math.acos(value) * 180) / Math.PI;
+            break;
+          case 'atan':
+            result = (Math.atan(value) * 180) / Math.PI;
+            break;
+          case 'log':
+            result = Math.log10(value);
+            break;
+          case 'ln':
+            result = Math.log(value);
+            break;
+          case 'sqrt':
+            result = Math.sqrt(value);
+            break;
+          case 'square':
+            result = value * value;
+            break;
+          case 'cube':
+            result = value * value * value;
+            break;
+          case 'inverse':
+            result = 1 / value;
+            break;
+          case 'factorial':
+            result = factorial(Math.floor(value));
+            break;
+          case 'power':
+            const power = prompt('Enter the power:');
+            if (power !== null) {
+              result = Math.pow(value, parseFloat(power));
+            } else return;
+            break;
+        }
+        addToHistory(`${func}(${currentInput}) = ${result}`);
+        currentInput = result.toString();
+        shouldResetDisplay = true;
+        updateDisplay();
+        display.focus();
+      } catch {
+        currentInput = 'Error';
+        shouldResetDisplay = true;
+        updateDisplay();
+        display.focus();
+      }
+    }
+    function factorial(n) {
+      if (n < 0) return NaN;
+      if (n === 0 || n === 1) return 1;
+      let result = 1;
+      for (let i = 2; i <= n; i++) result *= i;
+      return result;
+    }
+    // History and converters same as previous version...
+
+    // History functions
+    function toggleHistory() {
+      historyPanel.classList.toggle('active');
+      overlay.classList.toggle('active');
+      if (converterPanel.classList.contains('active')) converterPanel.classList.remove('active');
+      if (scientificExpanded) toggleScientific();
+    }
+    function addToHistory(item) {
+      calculationHistory.unshift(item);
+      if (calculationHistory.length > 50) calculationHistory.pop();
+      localStorage.setItem('calculatorHistory', JSON.stringify(calculationHistory));
+      loadHistory();
+    }
+    function loadHistory() {
+      const historyList = document.getElementById('historyList');
+      historyList.innerHTML = '';
+      calculationHistory.forEach((item) => {
+        const div = document.createElement('div');
+        div.className = 'history-item';
+        div.textContent = item;
+        div.onclick = () => {
+          const expr = item.split(' = ')[0];
+          currentInput = expr;
+          updateDisplay();
+          toggleHistory();
+          display.focus();
+        };
+        historyList.appendChild(div);
+      });
+    }
+    function clearHistory() {
+      calculationHistory = [];
+      localStorage.removeItem('calculatorHistory');
+      loadHistory();
+    }
+    // Converters toggle button and panel
+    converterToggle.onclick = () => {
+      converterPanel.classList.toggle('active');
+      overlay.classList.toggle('active');
+      if (historyPanel.classList.contains('active')) historyPanel.classList.remove('active');
+      if (scientificExpanded) toggleScientific();
+    };
+    function toggleConverters() {
+      converterToggle.click();
+    }
+    // Converters event listeners and converters...
+    function setupConverterListeners() {
+      // Currency converter
+      document.getElementById('currencyFrom').addEventListener('input', convertCurrency);
+      document.getElementById('currencyFromUnit').addEventListener('change', convertCurrency);
+      document.getElementById('currencyToUnit').addEventListener('change', convertCurrency);
+
+      // Temperature converter
+      document.getElementById('tempFrom').addEventListener('input', convertTemperature);
+      document.getElementById('tempFromUnit').addEventListener('change', convertTemperature);
+      document.getElementById('tempToUnit').addEventListener('change', convertTemperature);
+
+      // Length converter
+      document.getElementById('lengthFrom').addEventListener('input', convertLength);
+      document.getElementById('lengthFromUnit').addEventListener('change', convertLength);
+      document.getElementById('lengthToUnit').addEventListener('change', convertLength);
+
+      // Weight converter
+      document.getElementById('weightFrom').addEventListener('input', convertWeight);
+      document.getElementById('weightFromUnit').addEventListener('change', convertWeight);
+      document.getElementById('weightToUnit').addEventListener('change', convertWeight);
+    }
+    function convertCurrency() {
+      const from = +document.getElementById('currencyFrom').value;
+      const fromUnit = document.getElementById('currencyFromUnit').value;
+      const toUnit = document.getElementById('currencyToUnit').value;
+      if (!from && from !== 0) return;
+
+      const rates = {
+        USD: { EUR: 0.85, GBP: 0.73, INR: 83.12, JPY: 149.34, USD: 1 },
+        EUR: { USD: 1.18, GBP: 0.86, INR: 97.89, JPY: 176.23, EUR: 1 },
+        GBP: { USD: 1.37, EUR: 1.16, INR: 113.59, JPY: 204.7, GBP: 1 },
+        INR: { USD: 0.012, EUR: 0.01, GBP: 0.0088, JPY: 1.8, INR: 1 },
+        JPY: { USD: 0.0067, EUR: 0.0057, GBP: 0.0049, INR: 0.56, JPY: 1 },
+      };
+      const result = (from * rates[fromUnit][toUnit]).toFixed(2);
+      document.getElementById('currencyTo').value = result;
+    }
+    function convertTemperature() {
+      const from = +document.getElementById('tempFrom').value;
+      const fromUnit = document.getElementById('tempFromUnit').value;
+      const toUnit = document.getElementById('tempToUnit').value;
+      if (!from && from !== 0) return;
+      let celsius;
+      switch (fromUnit) {
+        case 'celsius':
+          celsius = from;
+          break;
+        case 'fahrenheit':
+          celsius = (from - 32) * (5 / 9);
+          break;
+        case 'kelvin':
+          celsius = from - 273.15;
+          break;
+      }
+      let result;
+      switch (toUnit) {
+        case 'celsius':
+          result = celsius;
+          break;
+        case 'fahrenheit':
+          result = celsius * (9 / 5) + 32;
+          break;
+        case 'kelvin':
+          result = celsius + 273.15;
+          break;
+      }
+      document.getElementById('tempTo').value = result.toFixed(2);
+    }
+    function convertLength() {
+      const from = +document.getElementById('lengthFrom').value;
+      const fromUnit = document.getElementById('lengthFromUnit').value;
+      const toUnit = document.getElementById('lengthToUnit').value;
+      if (!from && from !== 0) return;
+      const toMeters = {
+        meter: 1,
+        feet: 0.3048,
+        cm: 0.01,
+        inch: 0.0254,
+        km: 1000,
+        mile: 1609.34,
+      };
+      const fromMeters = {
+        meter: 1,
+        feet: 3.28084,
+        cm: 100,
+        inch: 39.3701,
+        km: 0.001,
+        mile: 0.000621371,
+      };
+      const meters = from * toMeters[fromUnit];
+      const result = (meters * fromMeters[toUnit]).toFixed(6);
+      document.getElementById('lengthTo').value = result;
+    }
+    function convertWeight() {
+      const from = +document.getElementById('weightFrom').value;
+      const fromUnit = document.getElementById('weightFromUnit').value;
+      const toUnit = document.getElementById('weightToUnit').value;
+      if (!from && from !== 0) return;
+      const toGrams = {
+        kg: 1000,
+        lbs: 453.592,
+        g: 1,
+        oz: 28.3495,
+        ton: 1000000,
+      };
+      const fromGrams = {
+        kg: 0.001,
+        lbs: 0.00220462,
+        g: 1,
+        oz: 0.035274,
+        ton: 0.000001,
+      };
+      const grams = from * toGrams[fromUnit];
+      const result = (grams * fromGrams[toUnit]).toFixed(6);
+      document.getElementById('weightTo').value = result;
+    }
+    function swapConverter(type) {
+      const fromInput = document.getElementById(type + 'From');
+      const toInput = document.getElementById(type + 'To');
+      const fromUnit = document.getElementById(type + 'FromUnit');
+      const toUnit = document.getElementById(type + 'ToUnit');
+      const tempValue = fromInput.value;
+      fromInput.value = toInput.value;
+      toInput.value = tempValue;
+      const tempUnit = fromUnit.value;
+      fromUnit.value = toUnit.value;
+      toUnit.value = tempUnit;
+      switch (type) {
+        case 'currency':
+          convertCurrency();
+          break;
+        case 'temp':
+          convertTemperature();
+          break;
+        case 'length':
+          convertLength();
+          break;
+        case 'weight':
+          convertWeight();
+          break;
+      }
+    }
+    // Copy display value to clipboard with feedback
+    function copyDisplay() {
+      navigator.clipboard.writeText(currentInput).then(() => {
+        const btn = event.target;
+        const originalText = btn.textContent;
+        btn.textContent = '✓';
+        setTimeout(() => {
+          btn.textContent = originalText;
+        }, 1000);
+      });
+    }
+    // Clipboard paste handled by textarea default
+
+    // Overlay click closes panels
+    overlay.addEventListener('click', () => {
+      if (historyPanel.classList.contains('active')) toggleHistory();
+      if (converterPanel.classList.contains('active')) toggleConverters();
+      if (scientificExpanded) toggleScientific();
+      overlay.classList.remove('active');
+      display.focus();
+    });
+
+    // Mouse move 3D effect on calculator only
+    document.querySelector('.calculator-container').addEventListener('mousemove', (e) => {
+      const calculator = document.querySelector('.calculator-container');
+      const rect = calculator.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const deltaX = (e.clientX - centerX) / 50;
+      const deltaY = (e.clientY - centerY) / 50;
+      calculator.style.transform = `rotateX(${-deltaY}deg) rotateY(${deltaX}deg)`;
+    });
+    document.querySelector('.calculator-container').addEventListener('mouseleave', () => {
+      const calculator = document.querySelector('.calculator-container');
+      calculator.style.transform = 'rotateX(0deg) rotateY(0deg)';
+    });
+  </script>
+</body>
+</html>
